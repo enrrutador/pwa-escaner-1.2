@@ -54,7 +54,7 @@ function UbicacionTree({
   onSelect: (id: string) => void;
   onCreate: (parentId: string | null, tipo: TipoUbicacion) => void;
   onEdit: (u: Ubicacion) => void;
-  onDelete: (id: string) => void;
+  onDelete: (u: Ubicacion) => void;
   filterTipo: TipoUbicacion[];
   productCounts: Record<string, number>;
 }) {
@@ -109,7 +109,7 @@ function UbicacionTree({
             <IconBtn
               onClick={e => {
                 e.stopPropagation();
-                if (confirm('Eliminar esta ubicación y sus hijos?')) onDelete(u.id);
+                onDelete(u);
               }}
               title="Eliminar"
               className="danger"
@@ -150,6 +150,7 @@ function UbicacionesInner() {
   const [editing, setEditing] = useState<Ubicacion | null>(null);
   const [formData, setFormData] = useState({ nombre: '', tipo: 'pasillo' as TipoUbicacion, parentId: null as string | null });
   const [filterTipo, setFilterTipo] = useState<TipoUbicacion[]>([]);
+  const [aEliminar, setAEliminar] = useState<Ubicacion | null>(null);
   const [productCounts, setProductCounts] = useState<Record<string, number>>({});
   const [selectedProducts, setSelectedProducts] = useState<Producto[]>([]);
 
@@ -204,10 +205,18 @@ function UbicacionesInner() {
   };
 
   const handleDelete = async (id: string) => {
-    await dbUbicaciones.eliminar(id);
-    setUbicaciones(prev => prev.filter(u => u.id !== id));
-    if (selectedId === id) setSelectedId(null);
-    mostrarToast('exito', 'Ubicación eliminada');
+    try {
+      await dbUbicaciones.eliminar(id);
+      // Recargar desde la base: la baja es en cascada (incluye hijos),
+      // filtrar un solo id del estado dejaba huérfanos visibles.
+      setUbicaciones(await dbUbicaciones.listar());
+      if (selectedId === id) setSelectedId(null);
+      mostrarToast('exito', 'Ubicación eliminada');
+    } catch (e: any) {
+      mostrarToast('error', e.message || 'No se pudo eliminar la ubicación');
+    } finally {
+      setAEliminar(null);
+    }
   };
 
   const handleSaveModal = async () => {
@@ -270,7 +279,7 @@ function UbicacionesInner() {
               onSelect={setSelectedId}
               onCreate={handleCreate}
               onEdit={handleEdit}
-              onDelete={handleDelete}
+              onDelete={setAEliminar}
               filterTipo={filterTipo}
               productCounts={productCounts}
             />
@@ -336,6 +345,28 @@ function UbicacionesInner() {
           )}
         </div>
       </div>
+
+      {/* Modal Confirmar eliminación */}
+      {aEliminar && (
+        <div className="modal-overlay" onClick={() => setAEliminar(null)}>
+          <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: 400 }}>
+            <div className="modal-header">
+              <h2>Eliminar ubicación</h2>
+              <button className="modal-close" onClick={() => setAEliminar(null)}>✕</button>
+            </div>
+            <div className="modal-body" style={{ padding: 20 }}>
+              <p style={{ margin: 0 }}>
+                ¿Eliminar <strong>{aEliminar.nombre}</strong> y todas sus ubicaciones hijas?
+                Los productos asignados no se borran; quedan sin esa ubicación.
+              </p>
+            </div>
+            <div className="modal-footer" style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, padding: '16px 20px', borderTop: '1px solid var(--line-soft)' }}>
+              <button className="btn-ghost" onClick={() => setAEliminar(null)}>Cancelar</button>
+              <button className="btn-primary" style={{ background: 'var(--danger, #dc2626)' }} onClick={() => handleDelete(aEliminar.id)}>Eliminar</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal Crear/Editar */}
       {modalOpen && (

@@ -6,11 +6,12 @@ import { crearTenantSchema } from '@/lib/server/schemas';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const SUPER_ADMIN = process.env.SUPER_ADMIN_EMAIL || process.env.ADMIN_EMAIL || 'atenciafab@gmail.com';
+// Super-admin: SOLO desde el entorno, sin valor por defecto.
+const SUPER_ADMIN = process.env.SUPER_ADMIN_EMAIL?.toLowerCase();
 
 async function authSuperAdmin(req: Request) {
   const payload = await leerCookieSesion(req.headers.get('cookie'));
-  if (!payload) return false;
+  if (!payload || !SUPER_ADMIN) return false;
   return payload.correo === SUPER_ADMIN;
 }
 

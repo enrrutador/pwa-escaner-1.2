@@ -12,7 +12,9 @@ export const config = {
 const PUBLICAS = ['/login', '/admin/login'];
 const API_PUBLICAS = ['/api/auth/login', '/api/auth/logout'];
 
-const SUPER_ADMIN = process.env.SUPER_ADMIN_EMAIL || process.env.ADMIN_EMAIL || 'atenciafab@gmail.com';
+// Super-admin: SOLO desde el entorno, sin valor por defecto.
+// Si SUPER_ADMIN_EMAIL no está definida, no hay super-admin (nadie pasa).
+const SUPER_ADMIN = process.env.SUPER_ADMIN_EMAIL?.toLowerCase();
 
 const ALLOWED_ORIGINS = [
   'https://stockmaster-eta.vercel.app',

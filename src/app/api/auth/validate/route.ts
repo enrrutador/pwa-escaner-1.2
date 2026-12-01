@@ -5,7 +5,8 @@ import { leerCookieSesion } from '@/lib/server/session';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const SUPER_ADMIN = process.env.SUPER_ADMIN_EMAIL || process.env.ADMIN_EMAIL || 'atenciafab@gmail.com';
+// Super-admin: SOLO desde el entorno, sin valor por defecto.
+const SUPER_ADMIN = process.env.SUPER_ADMIN_EMAIL?.toLowerCase();
 
 export async function POST(req: Request) {
   try {
@@ -27,7 +28,7 @@ export async function POST(req: Request) {
         createdAt: usuario.createdAt,
         lastLoginAt: usuario.lastLoginAt,
         sessionExpiresAt: usuario.sessionExpiresAt,
-        superAdmin: usuario.correo === SUPER_ADMIN,
+        superAdmin: !!SUPER_ADMIN && usuario.correo === SUPER_ADMIN,
         tenantId: usuario.tenantId,
       },
     });

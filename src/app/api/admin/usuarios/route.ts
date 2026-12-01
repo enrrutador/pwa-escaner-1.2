@@ -7,11 +7,12 @@ import { crearUsuarioSchema } from '@/lib/server/schemas';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const SUPER_ADMIN = process.env.SUPER_ADMIN_EMAIL || process.env.ADMIN_EMAIL || 'atenciafab@gmail.com';
+// Super-admin: SOLO desde el entorno, sin valor por defecto.
+const SUPER_ADMIN = process.env.SUPER_ADMIN_EMAIL?.toLowerCase();
 
 async function authSuperAdmin(req: Request) {
   const payload = await leerCookieSesion(req.headers.get('cookie'));
-  if (!payload) return false;
+  if (!payload || !SUPER_ADMIN) return false;
   return payload.correo === SUPER_ADMIN;
 }
 
@@ -39,7 +40,7 @@ export async function GET(req: Request) {
       tenantId: u.tenantId,
       telefono: u.telefono,
       notas: u.notas,
-      passwordPlano: u.passwordPlano,
+      superAdmin: !!SUPER_ADMIN && u.correo === SUPER_ADMIN,
     }));
     return NextResponse.json({ ok: true, usuarios: safe });
   } catch (e: any) {
@@ -71,6 +72,34 @@ export async function POST(req: Request) {
       ok: true,
       usuario: { id: nuevo.id, correo: nuevo.correo, nombre: nuevo.nombre, rol: nuevo.rol, tenantId: nuevo.tenantId, createdAt: nuevo.createdAt },
     });
+  } catch (e: any) {
+    return NextResponse.json({ ok: false, error: e.message }, { status: 500 });
+  }
+}
+
+// DELETE: baja definitiva de un usuario. Body: { correo }
+// El DELETE de /api/admin/usuarios/[correo] sigue existiendo y es otra
+// operación: desvincular el dispositivo, no borrar la cuenta.
+export async function DELETE(req: Request) {
+  try {
+    const ip = clientIp(req);
+    const rl = await checkRatelimit(ratelimitAdmin, ip);
+    if (!rl.ok) {
+      return NextResponse.json({ ok: false, error: 'Rate limit' }, { status: 429 });
+    }
+    if (!(await authSuperAdmin(req))) {
+      return NextResponse.json({ ok: false, error: 'No autorizado' }, { status: 403 });
+    }
+    const body = await req.json().catch(() => null);
+    const correo = typeof body?.correo === 'string' ? body.correo.trim().toLowerCase() : '';
+    if (!correo) {
+      return NextResponse.json({ ok: false, error: 'Falta el correo del usuario a eliminar' }, { status: 400 });
+    }
+    if (SUPER_ADMIN && correo === SUPER_ADMIN) {
+      return NextResponse.json({ ok: false, error: 'No podés eliminar tu propia cuenta de super-admin' }, { status: 400 });
+    }
+    await usersKv.eliminar(correo);
+    return NextResponse.json({ ok: true });
   } catch (e: any) {
     return NextResponse.json({ ok: false, error: e.message }, { status: 500 });
   }

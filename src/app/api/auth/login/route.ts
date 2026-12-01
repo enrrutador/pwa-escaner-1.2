@@ -8,7 +8,9 @@ import { loginSchema } from '@/lib/server/schemas';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const SUPER_ADMIN = process.env.SUPER_ADMIN_EMAIL || process.env.ADMIN_EMAIL || 'atenciafab@gmail.com';
+// Super-admin: SOLO desde el entorno, sin valor por defecto.
+// Si SUPER_ADMIN_EMAIL no está definida, no hay super-admin (nadie pasa).
+const SUPER_ADMIN = process.env.SUPER_ADMIN_EMAIL?.toLowerCase();
 
 export async function POST(req: Request) {
   try {
@@ -21,7 +23,21 @@ export async function POST(req: Request) {
       );
     }
     const body = await req.json();
-    const parsed = loginSchema.safeParse(body);
+    // Ingreso de super-admin (pantalla /admin/login): el cliente NO manda
+    // correo, manda { superAdmin: true, password, deviceId }. El correo
+    // del super-admin sale solo de SUPER_ADMIN_EMAIL; sin esa variable
+    // no hay super-admin configurado y se responde error 500.
+    let datosLogin: unknown = body;
+    if (body?.superAdmin === true) {
+      if (!SUPER_ADMIN) {
+        return NextResponse.json(
+          { ok: false, error: 'Super-admin no configurado' },
+          { status: 500 },
+        );
+      }
+      datosLogin = { correo: SUPER_ADMIN, password: body.password, deviceId: body.deviceId };
+    }
+    const parsed = loginSchema.safeParse(datosLogin);
     if (!parsed.success) {
       return NextResponse.json(
         { ok: false, error: parsed.error.issues[0]?.message || 'Datos invalidos' },
@@ -29,7 +45,7 @@ export async function POST(req: Request) {
       );
     }
     const { correo, password, deviceId } = parsed.data;
-    const esSuperAdmin = correo === SUPER_ADMIN;
+    const esSuperAdmin = !!SUPER_ADMIN && correo === SUPER_ADMIN;
 
     const res = await usersKv.verificarPassword(correo, password, deviceId, esSuperAdmin);
     if (!res.ok || !res.usuario) {
@@ -75,7 +91,7 @@ export async function POST(req: Request) {
         createdAt: sesion.usuario.createdAt,
         lastLoginAt: sesion.usuario.lastLoginAt,
         sessionExpiresAt: sesion.usuario.sessionExpiresAt,
-        superAdmin: sesion.usuario.correo === SUPER_ADMIN,
+        superAdmin: !!SUPER_ADMIN && sesion.usuario.correo === SUPER_ADMIN,
         tenantId: sesion.usuario.tenantId,
       },
     });

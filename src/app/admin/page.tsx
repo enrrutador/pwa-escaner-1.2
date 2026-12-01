@@ -19,7 +19,7 @@ interface UsuarioAdmin {
   tenantId?: string;
   telefono?: string;
   notas?: string;
-  passwordPlano?: string;
+  superAdmin?: boolean;
 }
 
 type PlanTenant = 'gratuito' | 'basico' | 'pro' | 'empresarial';
@@ -99,29 +99,6 @@ function Badge({ children, color }: { children: React.ReactNode; color: string }
     display: 'inline-block', padding: '3px 10px', borderRadius: 999,
     fontSize: '.7rem', fontWeight: 700, color, background: `${color}22`,
   }}>{children}</span>;
-}
-
-function PasswordCell({ password }: { password: string }) {
-  const [show, setShow] = useState(false);
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-      <span style={{
-        fontFamily: 'monospace', fontSize: '.8rem',
-        color: show ? 'white' : '#666',
-        letterSpacing: 1,
-      }}>{show ? password : '••••••••'}</span>
-      <button
-        type="button"
-        onClick={() => setShow(!show)}
-        style={{
-          background: 'none', border: 'none', color: show ? '#22c55e' : '#666',
-          cursor: 'pointer', fontSize: '.75rem', padding: 0,
-        }}
-      >
-        {show ? 'Ocultar' : 'Ver'}
-      </button>
-    </div>
-  );
 }
 
 // ---------- página ----------
@@ -230,6 +207,20 @@ export default function AdminPage() {
     try {
       await fetch(`/api/admin/usuarios/${encodeURIComponent(correo)}`, { method: 'DELETE', headers: adminHeaders(usuario) });
       flash('Dispositivo liberado');
+      await cargar();
+    } catch (e: any) { flash(e.message); }
+  };
+
+  const eliminarUsuario = async (u: UsuarioAdmin) => {
+    if (!confirm(`¿Eliminar definitivamente al usuario ${u.nombre} (${u.correo})? Esta acción no se puede deshacer.`)) return;
+    try {
+      const res = await fetch('/api/admin/usuarios', {
+        method: 'DELETE', headers: adminHeaders(usuario),
+        body: JSON.stringify({ correo: u.correo }),
+      });
+      const d = await res.json();
+      if (!d.ok) throw new Error(d.error || 'No se pudo eliminar');
+      flash('Usuario eliminado');
       await cargar();
     } catch (e: any) { flash(e.message); }
   };
@@ -354,7 +345,6 @@ export default function AdminPage() {
                       <th style={{ padding: '10px 8px' }}>Correo</th>
                       <th style={{ padding: '10px 8px' }}>Rol</th>
                       <th style={{ padding: '10px 8px' }}>Cliente</th>
-                      <th style={{ padding: '10px 8px' }}>Contraseña</th>
                       <th style={{ padding: '10px 8px' }}>Alta</th>
                       <th style={{ padding: '10px 8px' }}>Últ. login</th>
                       <th style={{ padding: '10px 8px' }}>Estado</th>
@@ -363,7 +353,7 @@ export default function AdminPage() {
                   </thead>
                   <tbody>
                     {usuarios.map(u => {
-                      const isSuper = u.correo === 'atenciafab@gmail.com';
+                      const isSuper = u.superAdmin === true;
                       return (
                         <tr key={u.id} style={{ borderBottom: '1px solid #1a1a1a' }}>
                           <td style={{ padding: '12px 8px', fontWeight: 600 }}>{u.nombre}{isSuper && ' 👑'}</td>
@@ -372,13 +362,6 @@ export default function AdminPage() {
                             <Badge color={u.rol === 'admin' ? '#dc2626' : '#0ea5e9'}>{u.rol === 'admin' ? 'Admin' : 'Cliente'}</Badge>
                           </td>
                           <td style={{ padding: '12px 8px', color: '#aaa' }}>{isSuper ? '— (súper)' : tenantNombre(u.tenantId)}</td>
-                          <td style={{ padding: '12px 8px' }}>
-                            {u.passwordPlano ? (
-                              <PasswordCell password={u.passwordPlano} />
-                            ) : (
-                              <span style={{ color: '#666', fontSize: '.8rem' }}>—</span>
-                            )}
-                          </td>
                           <td style={{ padding: '12px 8px', color: '#888', whiteSpace: 'nowrap' }}>{fmtDate(u.createdAt)}</td>
                           <td style={{ padding: '12px 8px', color: '#888', whiteSpace: 'nowrap' }}>{fmt(u.lastLoginAt)}</td>
                           <td style={{ padding: '12px 8px' }}>
@@ -394,6 +377,7 @@ export default function AdminPage() {
                                   <button onClick={() => setEditUser(u)} style={{ padding: '6px 10px', background: '#222', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer', fontSize: '.78rem' }}>Editar</button>
                                   <button onClick={() => setResetTarget(u)} style={{ padding: '6px 10px', background: '#222', color: 'white', border: 'none', borderRadius: 6, cursor: 'pointer', fontSize: '.78rem' }}>🔑</button>
                                   {u.deviceId && <button onClick={() => liberarDispositivo(u.correo)} style={{ padding: '6px 10px', background: 'transparent', color: '#888', border: '1px solid #333', borderRadius: 6, cursor: 'pointer', fontSize: '.78rem' }} title="Liberar dispositivo">📱</button>}
+                                  <button onClick={() => eliminarUsuario(u)} style={{ padding: '6px 10px', background: 'transparent', color: '#dc2626', border: '1px solid #dc2626', borderRadius: 6, cursor: 'pointer', fontSize: '.78rem' }}>Eliminar</button>
                                 </>
                               )}
                             </div>
@@ -640,7 +624,6 @@ function ResetPasswordModal({ user, onClose, onSubmit }: { user: UsuarioAdmin; o
   const [nueva, setNueva] = useState('');
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
-  const [showPwd, setShowPwd] = useState(false);
 
   return (
     <Modal title={`Contraseña de ${user.nombre}`} onClose={onClose} submitLabel="Reiniciar" onSubmit={(e) => {
@@ -650,19 +633,8 @@ function ResetPasswordModal({ user, onClose, onSubmit }: { user: UsuarioAdmin; o
       setError('');
       onSubmit(nueva);
     }}>
-      <div style={{ marginBottom: 16, padding: 12, background: '#1a1a2e', borderRadius: 8, border: '1px solid #333' }}>
-        <label style={labelStyle}>CONTRASEÑA ACTUAL</label>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
-          <code style={{ flex: 1, fontSize: '.9rem', color: '#e2e8f0', fontFamily: 'monospace', wordBreak: 'break-all' }}>
-            {showPwd ? user.passwordPlano || '—' : '••••••••'}
-          </code>
-          <button onClick={() => setShowPwd(!showPwd)} style={{ background: 'none', border: 'none', color: '#888', cursor: 'pointer', fontSize: '.9rem' }} title={showPwd ? 'Ocultar' : 'Mostrar'}>
-            {showPwd ? '🙈' : '👁️'}
-          </button>
-        </div>
-      </div>
-      <div style={{ borderTop: '1px solid #222', paddingTop: 16 }}>
-        <p style={{ color: '#aaa', fontSize: '.85rem', marginBottom: 12 }}>Reiniciar contraseña:</p>
+      <div>
+        <p style={{ color: '#aaa', fontSize: '.85rem', marginBottom: 12 }}>La contraseña actual no se puede ver: las claves se guardan solo con hash. Reiniciala:</p>
         <div><label style={labelStyle}>NUEVA CONTRASEÑA</label><input style={inputStyle} type="text" value={nueva} onChange={e => setNueva(e.target.value)} autoFocus placeholder="Mínimo 8 caracteres" /></div>
         <div style={{ marginTop: 8 }}><label style={labelStyle}>CONFIRMAR</label><input style={inputStyle} type="text" value={confirm} onChange={e => setConfirm(e.target.value)} placeholder="Repetí la nueva contraseña" /></div>
         <p style={{ color: '#888', fontSize: '.8rem', marginTop: 12 }}>⚠️ La sesión actual se cerrará y deberá ingresar con la nueva contraseña.</p>

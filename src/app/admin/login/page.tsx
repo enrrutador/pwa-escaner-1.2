@@ -21,7 +21,9 @@ export default function SuperAdminLoginPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ correo: 'atenciafab@gmail.com', password, deviceId }),
+        // Sin correo: el servidor identifica la cuenta de super-admin
+        // desde su variable de entorno SUPER_ADMIN_EMAIL.
+        body: JSON.stringify({ superAdmin: true, password, deviceId }),
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {

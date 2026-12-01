@@ -1,7 +1,20 @@
 // src/lib/server/session.ts
 // Cookies httpOnly firmadas con HMAC SHA-256 (WebCrypto, compatible Edge).
 
-const SECRET = process.env.SESSION_SECRET || process.env.KV_REST_API_TOKEN || 'dev-insecure-fallback';
+// El secreto de firma sale SOLO del entorno. Sin SESSION_SECRET ni
+// KV_REST_API_TOKEN no hay secreto válido: se lanza error en vez de
+// firmar con un valor conocido.
+function resolverSecret(): string {
+  const s = process.env.SESSION_SECRET || process.env.KV_REST_API_TOKEN;
+  if (!s) {
+    throw new Error(
+      'Falta SESSION_SECRET (o KV_REST_API_TOKEN): no se puede firmar la cookie de sesión',
+    );
+  }
+  return s;
+}
+
+const SECRET: string = resolverSecret();
 
 function b64url(buf: ArrayBuffer | Uint8Array): string {
   const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);

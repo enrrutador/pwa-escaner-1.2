@@ -43,7 +43,27 @@ export const dbUbicaciones = {
   },
 
   async eliminar(id: string): Promise<void> {
-    await db.ubicaciones.update(id, { activo: false });
+    // Baja en cascada: la ubicación y TODOS sus descendientes quedan
+    // inactivos. Antes solo se desactivaba el nodo y los hijos quedaban
+    // activos con un padre inexistente (seguían apareciendo en selectores
+    // de ubicación de productos y en el modal de edición).
+    const todas = await db.ubicaciones.toArray();
+    const aBorrar = new Set<string>([id]);
+    let crecio = true;
+    while (crecio) {
+      crecio = false;
+      for (const u of todas) {
+        if (u.parentId && aBorrar.has(u.parentId) && !aBorrar.has(u.id)) {
+          aBorrar.add(u.id);
+          crecio = true;
+        }
+      }
+    }
+    await db.transaction('rw', db.ubicaciones, async () => {
+      for (const k of aBorrar) {
+        await db.ubicaciones.update(k, { activo: false });
+      }
+    });
     eventBus.emit();
   },
 

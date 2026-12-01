@@ -137,6 +137,21 @@ function EditarProductoInner() {
     }
   };
 
+  const eliminar = async () => {
+    if (!producto) return;
+    if (!confirm(`¿Eliminar el producto "${producto.nombre}"? Dejará de aparecer en el inventario.`)) return;
+    setCargando(true);
+    try {
+      await dbProductos.eliminar(producto.id);
+      mostrarToast('exito', 'Producto eliminado');
+      router.push('/inventario');
+    } catch (e: any) {
+      mostrarToast('error', e.message);
+    } finally {
+      setCargando(false);
+    }
+  };
+
   return (
     <div className="screen active">
       <div>
@@ -239,6 +254,14 @@ function EditarProductoInner() {
               Cancelar
             </button>
           </div>
+          {!esNuevo && producto && (
+            <div className="field full" style={{ gap: 10, marginTop: 16, borderTop: '1px solid var(--line-soft)', paddingTop: 16 }}>
+              <button type="button" onClick={eliminar} disabled={cargando}
+                style={{ background: 'transparent', color: 'var(--danger, #dc2626)', border: '1px solid var(--danger, #dc2626)', borderRadius: 'var(--r-lg)', padding: '10px 16px', fontWeight: 600, cursor: 'pointer' }}>
+                Eliminar producto
+              </button>
+            </div>
+          )}
         </div>
       </form>
     </div>
