@@ -1,7 +1,7 @@
-const CACHE_VERSION = 'stockmaster-v4';
-const STATIC_CACHE = 'stockmaster-static-v4';
-const DYNAMIC_CACHE = 'stockmaster-dynamic-v4';
-const IMAGE_CACHE = 'stockmaster-images-v4';
+const CACHE_VERSION = 'stockmaster-v5';
+const STATIC_CACHE = 'stockmaster-static-v5';
+const DYNAMIC_CACHE = 'stockmaster-dynamic-v5';
+const IMAGE_CACHE = 'stockmaster-images-v5';
 const OFFLINE_FALLBACK = '/offline.html';
 
 const STATIC_ASSETS = [
@@ -39,6 +39,11 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
+
+  // Cross-origin requests (e.g. VTEX product images from Jumbo/Carrefour/
+  // Farmacity): let the browser load them directly. Intercepting them
+  // through the SW fetch/cache path breaks image rendering.
+  if (url.origin !== self.location.origin) return;
 
   // API requests: network only (no cache for dynamic data)
   if (url.pathname.startsWith('/api/')) {
