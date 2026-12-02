@@ -124,7 +124,8 @@ export const usersKv = {
     skipDeviceCheck = false,
   ): Promise<{ ok: boolean; usuario?: UsuarioKv; error?: string }> {
     const u = await this.obtener(correo);
-    if (!u || !u.activo) return { ok: false, error: 'Usuario no encontrado' };
+    if (!u) return { ok: false, error: 'Usuario no encontrado' };
+    if (!u.activo) return { ok: false, error: 'Tu cuenta está desactivada. Contactá al administrador.' };
 
     const ok = await verificarPassword(password, u.passwordHash);
     if (!ok) return { ok: false, error: 'Contraseña incorrecta' };
@@ -134,16 +135,10 @@ export const usersKv = {
       await kv().set(key(correo), u);
     }
 
-    if (!skipDeviceCheck && deviceId) {
-      if (u.deviceId && u.deviceId !== deviceId) {
-        return { ok: false, error: 'Este usuario ya está registrado en otro dispositivo' };
-      }
-      if (u.sessionExpiresAt && u.sessionExpiresAt > Date.now()) {
-        if (u.deviceId && u.deviceId !== deviceId) {
-          return { ok: false, error: 'Sesión activa en otro dispositivo' };
-        }
-      }
-    }
+    // Sin rechazo por dispositivo: con la contraseña correcta el ingreso
+    // siempre procede. iniciarSesion() re-amara la cuenta al dispositivo
+    // actual y rota el token, así que la sesión anterior queda inválida
+    // (un solo dispositivo activo, sin bloqueo permanente).
 
     return { ok: true, usuario: u };
   },
