@@ -178,6 +178,9 @@ function workbookToProductos(utils: any, wb: any, existingProducts: Producto[] =
         return;
       }
 
+      // Si la fila no trae nombre pero sí descripción (archivos cuya columna
+      // de nombres se encabeza «Descripción»), ese texto ES el nombre.
+      if (!nombre && descripcionRaw) nombre = descripcionRaw;
       // Defaults para campos faltantes - el scraper los completará después
       if (!nombre) nombre = 'Producto sin nombre';
       const categoria = categoriaRaw || 'General';

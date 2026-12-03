@@ -68,7 +68,7 @@ export default function Dashboard() {
   const { mostrarToast } = useUIStore();
   const scraperStore = useScraperStore();
   const router = useRouter();
-  const { productos, cargando: cargandoProd } = useProductos({ limite: 100 });
+  const { productos, total: totalReal, cargando: cargandoProd, recargar: recargarProductos } = useProductos({ limite: 10000 });
   const [alertasNoLeidas, setAlertasNoLeidas] = useState(0);
   const [conteosAbiertos, setConteosAbiertos] = useState(0);
   const [ultimosEscaneos, setUltimosEscaneos] = useState<Array<{ id: string; codigo: string; nombreProducto?: string; imagen?: string | null; productoId?: string | null; createdAt: number }>>([]);
@@ -105,6 +105,19 @@ export default function Dashboard() {
     dbAlertas.contarNoLeidas().then(setAlertasNoLeidas);
     dbConteos.listar().then((c) => setConteosAbiertos(c.filter((x) => x.estado === 'abierto' || x.estado === 'en_progreso').length));
     dbEscaneos.listar({ limite: 5 }).then((escaneos) => setUltimosEscaneos(escaneos as any)).catch(() => {});
+    // Reparación: productos importados como «Producto sin nombre» cuyo nombre
+    // real quedó guardado en la descripción toman ese texto como nombre.
+    // No busca nada en internet; si repara algo, recarga las métricas.
+    dbProductos.listar({ limite: 10000 }).then(async ({ items }) => {
+      let reparados = 0;
+      for (const p of items) {
+        if (p.nombre === 'Producto sin nombre' && p.descripcion?.trim()) {
+          await dbProductos.actualizar(p.id, { nombre: p.descripcion.trim() });
+          reparados++;
+        }
+      }
+      if (reparados > 0) recargarProductos();
+    }).catch(() => {});
   }, [inicializado, hasHydrated]);
 
   // Suscripción a eventBus para actualizar métricas en tiempo real cuando hay movimientos
@@ -215,7 +228,7 @@ export default function Dashboard() {
     );
   }
 
-  const totalProductos = productos.length;
+  const totalProductos = totalReal;
   const stockBajo = productos.filter((p) => p.stockActual > 0 && p.stockActual <= p.stockMinimo).length;
   const sinStock = productos.filter((p) => p.stockActual === 0).length;
   const enStock = totalProductos - sinStock;
