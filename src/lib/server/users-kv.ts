@@ -185,7 +185,10 @@ export const usersKv = {
     if (!u || !u.activo) return null;
     if (!u.sessionToken || !u.sessionExpiresAt) return null;
     if (u.sessionExpiresAt < Date.now()) return null;
-    if (u.deviceId !== deviceId) return null;
+    // Sin chequeo de dispositivo: la cookie va firmada (HMAC) y la sesión
+    // tiene vigencia; el deviceId ya no participa de la validación porque
+    // hacía rebotar sesiones legítimas cuando el navegador cambiaba de
+    // contexto (app instalada vs navegador vs vista interna).
     return u;
   },
 

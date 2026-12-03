@@ -1,7 +1,7 @@
-const CACHE_VERSION = 'stockmaster-v5';
-const STATIC_CACHE = 'stockmaster-static-v5';
-const DYNAMIC_CACHE = 'stockmaster-dynamic-v5';
-const IMAGE_CACHE = 'stockmaster-images-v5';
+const CACHE_VERSION = 'stockmaster-v6';
+const STATIC_CACHE = 'stockmaster-static-v6';
+const DYNAMIC_CACHE = 'stockmaster-dynamic-v6';
+const IMAGE_CACHE = 'stockmaster-images-v6';
 const OFFLINE_FALLBACK = '/offline.html';
 
 const STATIC_ASSETS = [

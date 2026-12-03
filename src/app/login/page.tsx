@@ -27,7 +27,7 @@ export default function LoginPage() {
     try {
       const deviceId = getDeviceId();
       const res = await login(correo.trim(), password, deviceId);
-      if (res.ok) router.replace('/');
+      if (res.ok) { window.location.assign('/'); return; }
       else setError(res.error || 'Error al iniciar sesión');
     } catch (err: any) {
       setError(err.message || 'Error inesperado');

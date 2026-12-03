@@ -34,7 +34,7 @@ export default function SuperAdminLoginPage() {
         setError('Acceso no autorizado');
         return;
       }
-      router.replace('/admin');
+      window.location.assign('/admin');
     } catch {
       setError('Sin conexión al servidor');
     } finally {
